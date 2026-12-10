@@ -1,5 +1,5 @@
 const PUBLIC_EVENT_PREFIX = '[เว็บ]';
-const PUBLIC_WORK_TITLE = /ถ่ายทอดสด|ถ่ายทอด|ไลฟ์|\blive\b|ฟุตบอล|ฟุตซอล|บาสเกตบอล|วอลเลย์บอล|กีฬา|การแข่งขัน|แข่ง|มวย|วิ่ง|ปั่น|ถ่ายภาพ|ถ่ายรูป|ช่างภาพ|photograph(?:y|er)?|production|โปรดักชัน/i;
+const PUBLIC_WORK_TITLE = /งาน|ถ่ายรูป|ถ่ายภาพ|ถ่ายวิดีโอ|ถ่ายทำ|ไลฟ์สด|งานไลฟ์|ถ่ายทอดสด|ถ่ายทอด|ไลฟ์|\blive\b|ฟุตบอล|ฟุตซอล|บาสเกตบอล|วอลเลย์บอล|กีฬา|การแข่งขัน|แข่ง|มวย|วิ่ง|ปั่น|ช่างภาพ|photograph(?:y|er)?|production|โปรดักชัน/i;
 const BANGKOK_OFFSET = '+07:00';
 
 const unfoldLines = (ics) => {

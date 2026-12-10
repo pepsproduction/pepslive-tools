@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pepsproduction-chat-staging",
+  "main": "src/chat/staging-worker.mjs",
+  "compatibility_date": "2026-10-15",
+  "workers_dev": true,
+  "vars": {
+    "CHAT_ENABLED": "true",
+    "CHAT_CANONICAL_ORIGIN": "https://pepsproduction-chat-staging.bankkjchannel.workers.dev",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAFoFrcKDD-h6Zr2n"
+  },
+  "d1_databases": [
+    {
+      "binding": "CHAT_DB",
+      "database_name": "pepsproduction-chat-staging",
+      "database_id": "9ed976f3-7f8f-4e89-a5e7-2a69cdde59d2",
+      "migrations_dir": "chat-migrations"
+    }
+  ],
+  "triggers": {
+    "crons": ["* * * * *", "0 18 * * *"]
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/chat/*"],
+    "not_found_handling": "404-page"
+  }
+}

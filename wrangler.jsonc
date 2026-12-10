@@ -7,7 +7,18 @@
     { "pattern": "pepsproduction.com", "custom_domain": true },
     { "pattern": "www.pepsproduction.com", "custom_domain": true }
   ],
+  "vars": {
+    "CHAT_ENABLED": "true",
+    "CHAT_CANONICAL_ORIGIN": "https://pepsproduction.com",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAFtBrQdTCx0Kz88r"
+  },
   "d1_databases": [
+    {
+      "binding": "CHAT_DB",
+      "database_name": "pepsproduction-chat-production",
+      "database_id": "cdaab46e-30db-4513-9b17-7d9391a49dbf",
+      "migrations_dir": "chat-migrations"
+    },
     {
       "binding": "ANALYTICS_DB",
       "database_name": "pepsproduction-analytics",
@@ -16,7 +27,7 @@
     }
   ],
   "triggers": {
-    "crons": ["0 18 * * *"]
+    "crons": ["* * * * *", "0 18 * * *"]
   },
   "assets": {
     "directory": "./dist",

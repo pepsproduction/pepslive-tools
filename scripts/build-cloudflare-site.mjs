@@ -65,6 +65,8 @@ await mkdir(outputDirectory, { recursive: true });
 const publicFiles = [
   'index.html',
   '404.html',
+  'robots.txt',
+  'sitemap.xml',
   'start.html',
   'dock-ui.html',
   'equipment.html',

@@ -10,6 +10,9 @@ const output = resolve(repositoryRoot, "assets/studio-v2");
 export default defineConfig({
   root: projectRoot,
   base: "./",
+  resolve: {
+    dedupe: ["react", "react-dom", "three"],
+  },
   publicDir: resolve(projectRoot, "public"),
   css: {
     postcss: {
@@ -33,6 +36,34 @@ export default defineConfig({
     rollupOptions: {
       input: resolve(projectRoot, "src/production-entry.jsx"),
       output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "shared-ui",
+              test: (id) =>
+                id.includes("/src/LiveGlass.jsx") ||
+                id.includes("\\src\\LiveGlass.jsx") ||
+                id.includes("/src/runtime.jsx") ||
+                id.includes("\\src\\runtime.jsx"),
+            },
+            {
+              name: "react-vendor",
+              test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,
+            },
+            {
+              name: "three-core",
+              test: /node_modules[\\/]three[\\/]/,
+            },
+            {
+              name: "three-ecosystem",
+              test: /node_modules[\\/](?:@react-three|@shadergradient|three-stdlib|camera-controls|maath|troika|suspend-react|meshline)[\\/]/,
+            },
+            {
+              name: "vendor",
+              test: /node_modules[\\/]/,
+            },
+          ],
+        },
         entryFileNames: "experience.js",
         chunkFileNames: "chunks/[name]-[hash].js",
         assetFileNames: (asset) =>

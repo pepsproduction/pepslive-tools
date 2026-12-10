@@ -82,6 +82,9 @@ function Match({ angle, running, replay, onReplayEnd, visible, timeline }) {
     replayStart.current = Math.max(0, timeline.current - 6);
     invalidate();
   }, [replay, invalidate, timeline]);
+  useEffect(() => {
+    invalidate();
+  }, [angle, running, visible, invalidate]);
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     if (running && visible) timeline.current += dt;

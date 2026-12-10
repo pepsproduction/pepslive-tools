@@ -39,21 +39,44 @@
   };
 
   send('page_view', 'page', 'home', 'หน้าแรก');
+  window.PepsAnalytics = Object.freeze({
+    track(category, itemId, itemLabel) {
+      if (typeof category === 'string' && typeof itemId === 'string') {
+        send('click', category, itemId, itemLabel || itemId);
+      }
+    }
+  });
 
   const sectionSeen = new Set();
-  const sections = [...document.querySelectorAll('main section[id]')];
+  const observedSections = new WeakSet();
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
         const id = entry.target.id === 'home' ? 'home' : entry.target.id;
-        if (!['home', 'experience', 'works', 'broadcasts', 'videos', 'schedule', 'contact'].includes(id) || sectionSeen.has(id)) return;
+        if (!['home', 'experience', 'services', 'works', 'broadcasts', 'videos', 'tools', 'schedule', 'contact'].includes(id) || sectionSeen.has(id)) return;
         sectionSeen.add(id);
         const heading = entry.target.querySelector('h1, h2');
         send('section_view', 'section', `section_${id}`, heading?.textContent || id);
       });
-    }, { threshold: 0.3 });
-    sections.forEach((section) => observer.observe(section));
+    }, { threshold: 0.1 });
+    const observeAll = () => {
+      document.querySelectorAll('main section[id]').forEach((section) => {
+        if (!observedSections.has(section)) {
+          observedSections.add(section);
+          observer.observe(section);
+        }
+      });
+    };
+    observeAll();
+    const directorMount = document.getElementById('director-mount');
+    if (directorMount && !document.getElementById('experience') && 'MutationObserver' in window) {
+      const mutationObserver = new MutationObserver(() => {
+        observeAll();
+        if (document.getElementById('experience')) mutationObserver.disconnect();
+      });
+      mutationObserver.observe(directorMount, { childList: true, subtree: true });
+    }
   }
 
   const itemIndex = (element, selector) => [...document.querySelectorAll(selector)].indexOf(element);
@@ -83,8 +106,24 @@
     }
     if (target.closest('.site-nav')) {
       const section = target.getAttribute('href')?.replace(/^#/, '');
-      const ids = { experience: 'nav_experience', works: 'nav_works', broadcasts: 'nav_broadcasts', videos: 'nav_videos', schedule: 'nav_schedule', contact: 'nav_contact' };
+      const ids = {
+        experience: 'nav_experience',
+        services: 'nav_services',
+        works: 'nav_works',
+        broadcasts: 'nav_broadcasts',
+        videos: 'nav_videos',
+        tools: 'nav_tools',
+        schedule: 'nav_schedule',
+        contact: 'nav_contact'
+      };
       return ids[section] ? ['navigation', ids[section], cleanLabel(target.textContent)] : null;
+    }
+    const toolsHub = target.closest('[data-tools-hub]');
+    if (toolsHub) {
+      const key = toolsHub.dataset.toolsHub;
+      if (['start', 'dock', 'equipment', 'support', 'follow'].includes(key)) {
+        return ['tools', `tools_${key}`, labelFrom(toolsHub)];
+      }
     }
     if (target.closest('[data-line-add-friend]')) return ['contact', 'contact_line', 'LINE'];
     const contact = target.closest('[data-contact-links] .contact-link');
@@ -110,6 +149,7 @@
     if (target.matches('[data-youtube-playlist]')) return ['video', 'video_playlist', 'เพลย์ลิสต์ YouTube'];
     if (target.matches('[data-month-prev]')) return ['schedule', 'schedule_month_prev', 'เดือนก่อนหน้า'];
     if (target.matches('[data-month-next]')) return ['schedule', 'schedule_month_next', 'เดือนถัดไป'];
+    if (target.matches('[data-month-today]')) return ['schedule', 'schedule_today', 'กลับเดือนปัจจุบัน'];
     if (target.matches('[data-agenda-all]')) return ['schedule', 'schedule_agenda_all', 'ดูคิวทั้งเดือน'];
     if (target.matches('.calendar-day')) return ['schedule', 'schedule_day', 'เลือกวันในปฏิทิน'];
     if (target.matches('.hero-actions .text-link, .scroll-cue')) return ['navigation', 'hero_works', 'สำรวจผลงาน'];

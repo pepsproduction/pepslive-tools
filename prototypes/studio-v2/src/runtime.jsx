@@ -3,19 +3,28 @@ import React, { useEffect, useRef, useState } from "react";
 export const media = (file) =>
   `${window.PEPS_STUDIO_MEDIA_BASE || `${import.meta.env.BASE_URL}media/`}${file}`;
 
-export function useVisibility(margin = "100px") {
+export function useVisibility(margin = "100px", { unloadDelay = 0 } = {}) {
   const ref = useRef(null);
   const [visible, setVisible] = useState(false);
   const [entered, setEntered] = useState(false);
+  const [mounted, setMounted] = useState(false);
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
     let inView = false;
+    let unloadTimer = 0;
     const update = () => setVisible(inView && !document.hidden);
     const observer = new IntersectionObserver(
       ([entry]) => {
         inView = entry.isIntersecting;
-        if (inView) setEntered(true);
+        if (inView) {
+          window.clearTimeout(unloadTimer);
+          setEntered(true);
+          setMounted(true);
+        } else if (unloadDelay > 0) {
+          window.clearTimeout(unloadTimer);
+          unloadTimer = window.setTimeout(() => setMounted(false), unloadDelay);
+        }
         update();
       },
       { rootMargin: margin },
@@ -23,11 +32,12 @@ export function useVisibility(margin = "100px") {
     observer.observe(node);
     document.addEventListener("visibilitychange", update);
     return () => {
+      window.clearTimeout(unloadTimer);
       observer.disconnect();
       document.removeEventListener("visibilitychange", update);
     };
-  }, [margin]);
-  return { ref, visible, entered };
+  }, [margin, unloadDelay]);
+  return { ref, visible, entered, mounted };
 }
 
 export function useMotionPreference() {

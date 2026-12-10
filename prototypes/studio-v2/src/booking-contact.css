@@ -1,0 +1,119 @@
+.booking-visual-root,
+.contact-visual-root {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  border-radius: inherit;
+  isolation: isolate;
+  pointer-events: none;
+}
+.booking-scene-gradient {
+  position: absolute;
+  inset: -18%;
+  z-index: 0;
+  opacity: 0.58;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 64% 28%, #f4c84b26, transparent 49%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 50%, #000 18%, #0009 53%, transparent 78%);
+  mask-image: radial-gradient(ellipse at 50% 50%, #000 18%, #0009 53%, transparent 78%);
+}
+.contact-visual-root .booking-scene-gradient {
+  inset: -24%;
+  opacity: 0.46;
+  background: radial-gradient(ellipse at 76% 45%, #ff794828, transparent 46%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 50%, #000 15%, #0008 50%, transparent 76%);
+  mask-image: radial-gradient(ellipse at 50% 50%, #000 15%, #0008 50%, transparent 76%);
+}
+.booking-scene-gradient .gradient-engine {
+  display: block;
+  opacity: 0.56;
+  mix-blend-mode: screen;
+}
+.booking-webgl-canvas,
+.contact-webgl-canvas {
+  position: absolute !important;
+  inset: 0;
+  z-index: 1;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: none !important;
+}
+.booking-scene-glass-chip,
+.contact-scene-glass-chip {
+  position: absolute;
+  z-index: 3;
+  top: 11px;
+  right: 11px;
+  min-height: 28px;
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  border: 1px solid #ffffff28;
+  border-radius: 999px;
+  color: #eef4f7;
+  background: rgba(17, 23, 34, 0.72);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: inset 0 1px 0 #ffffff35, 0 5px 16px #0003;
+  isolation: isolate;
+  font: 700 7px/1.1 "Chakra Petch", sans-serif;
+  letter-spacing: 1px;
+}
+.booking-chip-led,
+.contact-chip-led {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #f4c84b;
+  box-shadow: 0 0 8px #f4c84b99;
+}
+.contact-scene-glass-chip {
+  top: 9px;
+  right: 9px;
+  min-height: 25px;
+  padding: 5px 8px;
+  color: #e9f3f8;
+  font-size: 6px;
+}
+.contact-chip-led {
+  width: 5px;
+  height: 5px;
+  background: #8be2b1;
+  box-shadow: 0 0 8px #8be2b199;
+}
+.booking-scene-count {
+  position: absolute;
+  z-index: 3;
+  left: 13px;
+  bottom: 11px;
+  color: #d8e0e9a6;
+  font: 700 7px "Chakra Petch", sans-serif;
+  letter-spacing: 1.2px;
+}
+.booking-scene-fallback,
+.contact-scene-fallback {
+  position: absolute;
+  inset: 16% 12%;
+  border: 1px solid #ffffff20;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 42% 45%, #f4c84b28, transparent 60%), radial-gradient(ellipse at 72% 58%, #70c9ff20, transparent 63%);
+  filter: blur(8px);
+  transform: rotate(-5deg);
+}
+.contact-scene-fallback {
+  inset: 18% 26%;
+  border-color: #ff79484a;
+  background: radial-gradient(ellipse at 60% 48%, #ff794830, transparent 61%), radial-gradient(ellipse at 33% 66%, #70c9ff20, transparent 63%);
+  transform: rotate(3deg);
+}
+@media (max-width: 480px) {
+  .booking-scene-glass-chip { top: 8px; right: 8px; min-height: 25px; padding: 5px 8px; font-size: 6px; }
+  .booking-scene-count { left: 9px; bottom: 8px; font-size: 6px; }
+  .contact-scene-glass-chip { top: 7px; right: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .booking-scene-gradient .gradient-engine { opacity: 0.58; }
+}

@@ -3,9 +3,24 @@ import { Container } from "./vendor/liquid-glass/container.js";
 
 // Only live canvas pixels are sampled. No page screenshots, cross-origin capture,
 // or global html2canvas dependency. Upstream refraction/masking runs unchanged.
-const subscribers = new Set();
-export function publishGradient(canvas, time) {
-  for (const listener of subscribers) listener(canvas, time);
+const subscribers = new Map();
+export function publishGradient(canvas, time, sourceId = "hero") {
+  const listeners = subscribers.get(sourceId);
+  if (!listeners) return;
+  for (const listener of [...listeners]) listener(canvas, time);
+}
+
+function subscribeToGradient(sourceId, listener) {
+  let listeners = subscribers.get(sourceId);
+  if (!listeners) {
+    listeners = new Set();
+    subscribers.set(sourceId, listeners);
+  }
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) subscribers.delete(sourceId);
+  };
 }
 
 class CanvasGlass extends Container {
@@ -126,13 +141,14 @@ class CanvasGlass extends Container {
   }
 }
 
-export default function LiveGlass({ depth = 1 }) {
+export default function LiveGlass({ depth = 1, sourceId = "hero" }) {
   const host = useRef(null),
     depthRef = useRef(depth);
   depthRef.current = depth;
   useEffect(() => {
     const node = host.current;
     let glass;
+    let unsubscribe = () => {};
     let last = 0;
     try {
       glass = new CanvasGlass({
@@ -151,16 +167,16 @@ export default function LiveGlass({ depth = 1 }) {
       try {
         glass.update(canvas, node, depthRef.current);
       } catch (error) {
-        subscribers.delete(draw);
+        unsubscribe();
         glass.dispose();
         console.warn("Glass fallback:", error.message);
       }
     };
-    subscribers.add(draw);
+    unsubscribe = subscribeToGradient(sourceId, draw);
     return () => {
-      subscribers.delete(draw);
+      unsubscribe();
       glass.dispose();
     };
-  }, []);
+  }, [sourceId]);
   return <span ref={host} className="live-glass" aria-hidden="true" />;
 }

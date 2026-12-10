@@ -8,6 +8,7 @@ import {
   MoodControls,
   useHeroExperience,
 } from "./ExperienceComponents";
+import BookingContactExperience from "./BookingContactExperience";
 import { Icon, useMotionPreference } from "./runtime";
 import "@fontsource/prompt/400.css";
 import "@fontsource/prompt/500.css";
@@ -50,6 +51,7 @@ function ProductionExperience() {
         slot("motion-control-mount"),
       )}
       {createPortal(<Director motion={motion} />, slot("director-mount"))}
+      <BookingContactExperience motion={motion} />
     </>
   );
 }

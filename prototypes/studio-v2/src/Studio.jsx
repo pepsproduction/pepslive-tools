@@ -268,6 +268,9 @@ function Scene({ mode, motion, visible }) {
   const root = useRef(null),
     goal = useRef(new THREE.Vector3()),
     { camera, pointer, invalidate } = useThree();
+  useEffect(() => {
+    invalidate();
+  }, [mode, motion, visible, invalidate]);
   useFrame((state, delta) => {
     const preset =
       mode === "event"

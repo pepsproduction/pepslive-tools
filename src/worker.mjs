@@ -1,26 +1,34 @@
 import { isGoogleCalendarIcalUrl, parsePublicCalendar } from './ical.mjs';
 import { portfolioResponse, syncPortfolio } from './portfolio.mjs';
-import { YOUTUBE_CHANNEL_HANDLE, toPublicUpcomingStreams } from './youtube.mjs';
+import { YOUTUBE_CHANNEL_HANDLE, toPublicLiveStreams, toPublicUpcomingStreams } from './youtube.mjs';
+import { cleanupChatEphemeralData, handleChatRequest, scheduledChatTasks } from './chat/router.mjs';
 
 const YOUTUBE_API = 'https://www.googleapis.com/youtube/v3';
 const YOUTUBE_CACHE_SECONDS = 1800;
-const CALENDAR_CACHE_SECONDS = 120;
+const YOUTUBE_LIVE_CACHE_SECONDS = 300;
+const LAUNCHER_RELEASE_API = 'https://api.github.com/repos/pepsproduction/pepslive-dock/releases?per_page=15';
+const LAUNCHER_CACHE_SECONDS = 3600;
+const CALENDAR_CACHE_SECONDS = 30;
 const ANALYTICS_PERIODS = [1, 7, 15, 30, 60, 90, 120, 365];
 const ANALYTICS_DAILY_LIMIT = 8000;
 const ANALYTICS_RETENTION_DAYS = 400;
 const ANALYTICS_CATEGORIES = new Set([
-  'page', 'navigation', 'launcher', 'portfolio', 'broadcast', 'video', 'schedule', 'contact', 'section'
+  'page', 'navigation', 'launcher', 'portfolio', 'broadcast', 'video', 'schedule', 'contact', 'section',
+  'conversion', 'tools', 'experience'
 ]);
 const ANALYTICS_ITEM_ID_RULES = {
   page: /^home$/,
-  navigation: /^(nav_(experience|works|broadcasts|videos|schedule|contact)|hero_works)$/,
+  navigation: /^(nav_(experience|services|works|broadcasts|videos|tools|schedule|contact)|hero_works)$/,
   launcher: /^launcher_(header|hero|strip)$/,
   portfolio: /^portfolio_([0-9]|[1-2][0-9])$/,
   broadcast: /^broadcast_([0-9]|[1-9][0-9])$/,
   video: /^(video_([0-9]|[1-2][0-9])|video_playlist)$/,
-  schedule: /^schedule_(month_prev|month_next|agenda_all|day)$/,
+  schedule: /^schedule_(month_prev|month_next|agenda_all|day|today)$/,
   contact: /^contact_(line|facebook_page|facebook_personal|tiktok|youtube|phone_[12])$/,
-  section: /^section_(home|experience|works|broadcasts|videos|schedule|contact)$/
+  section: /^section_(home|experience|services|works|broadcasts|videos|tools|schedule|contact)$/,
+  conversion: /^(chat_started|chat_message_sent|brief_copied|booking_handoff|portfolio_modal_open|live_watch_open|launcher_changelog)$/,
+  tools: /^tools_(start|dock|equipment|support|follow)$/,
+  experience: /^(director_camera|director_replay|director_score|mood_switch)$/
 };
 
 let cachedAccessKeys = null;
@@ -40,7 +48,7 @@ const scheduleResponse = async (request, env, context) => {
   if (!env.GOOGLE_CALENDAR_ICAL_URL) return jsonResponse({ connected: false, events: [] }, { status: 503, headers: { 'cache-control': 'no-store' } });
   if (!isGoogleCalendarIcalUrl(env.GOOGLE_CALENDAR_ICAL_URL)) return jsonResponse({ error: 'calendar_source_invalid' }, { status: 503, headers: { 'cache-control': 'no-store' } });
 
-  const cacheKey = new Request(`${new URL(request.url).origin}/_internal/public-schedule-v3`);
+  const cacheKey = new Request(`${new URL(request.url).origin}/_internal/public-schedule-v4`);
   const cached = await caches.default.match(cacheKey);
   if (cached) return cached;
 
@@ -119,6 +127,123 @@ const youtubeUpcomingResponse = async (request, env, context) => {
     return response;
   } catch {
     return jsonResponse({ connected: false, streams: [] }, { status: 502, headers: { 'cache-control': 'no-store' } });
+  }
+};
+
+const youtubeLiveResponse = async (request, env, context) => {
+  if (request.method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, { status: 405, headers: { allow: 'GET' } });
+  if (!env.YOUTUBE_API_KEY) return jsonResponse({ connected: false, streams: [] }, { status: 503, headers: { 'cache-control': 'no-store' } });
+
+  const cacheKey = new Request(`${new URL(request.url).origin}/_internal/youtube-live-v1`);
+  const cached = await caches.default.match(cacheKey);
+  if (cached) return cached;
+
+  try {
+    const channelData = await youtubeApiJson('channels', {
+      part: 'id',
+      forHandle: YOUTUBE_CHANNEL_HANDLE
+    }, env.YOUTUBE_API_KEY);
+    const channelId = channelData.items?.[0]?.id;
+    if (!channelId) throw new Error('youtube_channel_unavailable');
+
+    const liveData = await youtubeApiJson('search', {
+      part: 'snippet',
+      channelId,
+      type: 'video',
+      eventType: 'live',
+      maxResults: '5'
+    }, env.YOUTUBE_API_KEY);
+    const videoIds = (Array.isArray(liveData.items) ? liveData.items : [])
+      .map((item) => item.id?.videoId)
+      .filter((id) => /^[A-Za-z0-9_-]{11}$/.test(id || ''));
+
+    const detailsData = videoIds.length
+      ? await youtubeApiJson('videos', {
+        part: 'snippet,liveStreamingDetails',
+        id: videoIds.join(',')
+      }, env.YOUTUBE_API_KEY)
+      : { items: [] };
+
+    const response = jsonResponse({
+      connected: true,
+      updatedAt: new Date().toISOString(),
+      streams: toPublicLiveStreams(detailsData)
+    }, { headers: { 'cache-control': `public, max-age=${YOUTUBE_LIVE_CACHE_SECONDS}, s-maxage=${YOUTUBE_LIVE_CACHE_SECONDS}` } });
+    context.waitUntil(caches.default.put(cacheKey, response.clone()));
+    return response;
+  } catch {
+    return jsonResponse({ connected: false, streams: [] }, { status: 502, headers: { 'cache-control': 'no-store' } });
+  }
+};
+
+const safeGitHubReleaseUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname === 'github.com' && url.pathname.startsWith('/pepsproduction/pepslive-dock/')
+      ? url.href : '';
+  } catch {
+    return '';
+  }
+};
+
+const cleanReleaseNotes = (value) => String(value || '')
+  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+  .replace(/\r\n/g, '\n')
+  .trim()
+  .slice(0, 1200);
+
+const launcherReleaseResponse = async (request, context) => {
+  if (request.method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, { status: 405, headers: { allow: 'GET' } });
+
+  const cacheKey = new Request(`${new URL(request.url).origin}/_internal/launcher-release-v2`);
+  const cached = await caches.default.match(cacheKey);
+  if (cached) return cached;
+
+  try {
+    const upstream = await fetch(LAUNCHER_RELEASE_API, {
+      headers: {
+        accept: 'application/vnd.github+json',
+        'user-agent': 'PepsProduction-Home'
+      },
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!upstream.ok) return jsonResponse({ connected: false }, { status: 502, headers: { 'cache-control': 'no-store' } });
+    const raw = await upstream.json();
+    const releases = Array.isArray(raw) ? raw : [raw];
+    const matchRelease = releases.find((item) => (
+      item && !item.draft && !item.prerelease
+      && /^v\d/i.test(String(item.tag_name || '').trim())
+      && Array.isArray(item.assets)
+      && item.assets.some((asset) => /^PepsLiveTool-Setup-.*\.exe$/i.test(asset?.name || '') && safeGitHubReleaseUrl(asset?.browser_download_url))
+    ));
+    if (!matchRelease) return jsonResponse({ connected: false }, { status: 502, headers: { 'cache-control': 'no-store' } });
+
+    const tag = String(matchRelease.tag_name || '').trim();
+    const version = tag.replace(/^v/i, '');
+    const installer = matchRelease.assets.find((asset) => /^PepsLiveTool-Setup-.*\.exe$/i.test(asset?.name || '') && safeGitHubReleaseUrl(asset?.browser_download_url));
+    const downloadUrl = safeGitHubReleaseUrl(installer?.browser_download_url);
+    const releaseUrl = safeGitHubReleaseUrl(matchRelease.html_url);
+    if (!version || !downloadUrl) return jsonResponse({ connected: false }, { status: 502, headers: { 'cache-control': 'no-store' } });
+
+    const sizeBytes = Number(installer?.size) || 0;
+    const size = sizeBytes > 0 ? `ประมาณ ${Math.round(sizeBytes / (1024 * 1024))} MiB` : '';
+    const response = jsonResponse({
+      connected: true,
+      version,
+      tag,
+      name: typeof matchRelease.name === 'string' ? matchRelease.name.trim().slice(0, 120) : `v${version}`,
+      publishedAt: typeof matchRelease.published_at === 'string' ? matchRelease.published_at : '',
+      downloadUrl,
+      releaseUrl,
+      sizeBytes,
+      size,
+      notes: cleanReleaseNotes(matchRelease.body),
+      updatedAt: new Date().toISOString()
+    }, { headers: { 'cache-control': `public, max-age=${LAUNCHER_CACHE_SECONDS}, s-maxage=${LAUNCHER_CACHE_SECONDS}` } });
+    context.waitUntil(caches.default.put(cacheKey, response.clone()));
+    return response;
+  } catch {
+    return jsonResponse({ connected: false }, { status: 502, headers: { 'cache-control': 'no-store' } });
   }
 };
 
@@ -449,6 +574,8 @@ const cleanupAnalytics = async (env) => {
 export default {
   async fetch(request, env, context) {
     const url = new URL(request.url);
+    const chatResponse = await handleChatRequest(request, env, context);
+    if (chatResponse) return chatResponse;
     if (url.pathname === '/admin/analytics/api/report') return analyticsReportResponse(request, env);
     if (url.pathname.startsWith('/admin/analytics')) {
       if (!await isAnalyticsAdmin(request, env)) return analyticsUnauthorized();
@@ -458,13 +585,20 @@ export default {
     if (url.pathname === '/api/analytics/collect') return analyticsCollectResponse(request, env);
     if (url.pathname === '/api/schedule') return scheduleResponse(request, env, context);
     if (url.pathname === '/api/youtube-upcoming') return youtubeUpcomingResponse(request, env, context);
+    if (url.pathname === '/api/youtube-live') return youtubeLiveResponse(request, env, context);
     if (url.pathname === '/api/youtube-portfolio') return portfolioResponse(request, env);
+    if (url.pathname === '/api/launcher-release') return launcherReleaseResponse(request, context);
     if (url.pathname === '/api/visitor') return visitorResponse(request, env);
     return env.ASSETS.fetch(request);
   },
 
-  async scheduled(_controller, env, context) {
+  async scheduled(controller, env, context) {
+    if (controller.cron === '* * * * *') {
+      scheduledChatTasks(env, context);
+      return;
+    }
     context.waitUntil(cleanupAnalytics(env));
     context.waitUntil(syncPortfolio(env));
+    context.waitUntil(cleanupChatEphemeralData(env));
   }
 };

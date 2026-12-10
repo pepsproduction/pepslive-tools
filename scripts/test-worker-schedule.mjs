@@ -49,7 +49,7 @@ try {
   };
   const response = await worker.fetch(request, env, { waitUntil(promise) { pending.push(promise); } });
   assert.equal(response.status, 200);
-  assert.match(response.headers.get('cache-control'), /max-age=120.*s-maxage=120/);
+  assert.match(response.headers.get('cache-control'), /max-age=30.*s-maxage=30/);
   const body = await response.json();
   assert.equal(body.connected, true);
   assert.equal(body.events.length, 1);

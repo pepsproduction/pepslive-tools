@@ -15,7 +15,10 @@
     video: 'วิดีโอ',
     schedule: 'ตารางคิวงาน',
     contact: 'ช่องทางติดต่อ',
-    section: 'ส่วนที่เปิดดู'
+    section: 'ส่วนที่เปิดดู',
+    conversion: 'ปิดการขาย / แชต / จองคิว',
+    tools: 'ศูนย์เครื่องมือ PepsLive',
+    experience: 'เดโม 3D สตูดิโอ'
   };
   const numberFormat = new Intl.NumberFormat('th-TH');
   const state = { report: null, period: 30, metric: 'uniqueVisitors' };

@@ -16,7 +16,7 @@ export function useHeroExperience(motion) {
   const [settings, setSettings] = useState(false);
   const [speed, setSpeed] = useState(0.2),
     [depth, setDepth] = useState(1.2);
-  const { ref, visible, entered } = useVisibility("0px");
+  const { ref, visible, entered, mounted } = useVisibility("220px", { unloadDelay: 1200 });
   return {
     mode,
     setMode,
@@ -29,6 +29,7 @@ export function useHeroExperience(motion) {
     ref,
     visible,
     entered,
+    mounted,
     motion,
   };
 }
@@ -38,6 +39,7 @@ export function HeroAtmosphere({
   motion,
   visible,
   entered,
+  mounted = entered,
   speed,
   depth,
 }) {
@@ -46,7 +48,7 @@ export function HeroAtmosphere({
       <div className="atmosphere" aria-hidden="true">
         <SceneBoundary fallback={null}>
           <Suspense fallback={null}>
-            {entered && (
+            {mounted && (
               <Atmosphere
                 mode={mode}
                 motion={motion}
@@ -63,7 +65,7 @@ export function HeroAtmosphere({
   );
 }
 
-export function HeroStudio({ mode, motion, visible, entered, sceneRef }) {
+export function HeroStudio({ mode, motion, visible, entered, mounted = entered, sceneRef }) {
   const fallback = (
     <img
       className="scene-image-fallback"
@@ -88,9 +90,11 @@ export function HeroStudio({ mode, motion, visible, entered, sceneRef }) {
               </div>
             }
           >
-            {entered && (
+            {mounted ? (
               <Studio mode={mode} motion={motion} visible={visible} />
-            )}
+            ) : entered ? (
+              fallback
+            ) : null}
           </Suspense>
         </SceneBoundary>
       </div>
@@ -129,7 +133,10 @@ export function MoodControls({
             <button
               key={item.id}
               aria-pressed={item.id === mode}
-              onClick={() => setMode(item.id)}
+              onClick={() => {
+                setMode(item.id);
+                window.PepsAnalytics?.track("experience", "mood_switch", `บรรยากาศ ${item.title}`);
+              }}
             >
               <Icon name={item.icon} size={18} />
               <span>{item.title}</span>
@@ -249,7 +256,7 @@ export function Hero({ motion }) {
   );
 }
 export function Director({ motion }) {
-  const { ref, entered, visible } = useVisibility("80px");
+  const { ref, entered, mounted, visible } = useVisibility("220px", { unloadDelay: 1200 });
   const [angle, setAngle] = useState(0),
     [scoreVisible, setScoreVisible] = useState(true),
     [score, setScore] = useState([1, 0]);
@@ -316,7 +323,7 @@ export function Director({ motion }) {
                   </div>
                 }
               >
-                {entered && (
+                {mounted && (
                   <MatchScene
                     angle={angle}
                     running={running}
@@ -356,7 +363,10 @@ export function Director({ motion }) {
                 <button
                   key={name}
                   aria-pressed={angle === index}
-                  onClick={() => setAngle(index)}
+                  onClick={() => {
+                    setAngle(index);
+                    window.PepsAnalytics?.track("experience", "director_camera", `สลับกล้อง ${name}`);
+                  }}
                 >
                   <small>0{index + 1}</small>
                   {name}
@@ -390,7 +400,10 @@ export function Director({ motion }) {
             </button>
             <div className="score-controls">
               <button
-                onClick={() => setScore(([a, b]) => [Math.min(99, a + 1), b])}
+                onClick={() => {
+                  setScore(([a, b]) => [Math.min(99, a + 1), b]);
+                  window.PepsAnalytics?.track("experience", "director_score", "ปรับคะแนนเดโม");
+                }}
                 aria-label="เพิ่มคะแนนทีมส้ม"
               >
                 <span className="team-swatch orange" />
@@ -398,7 +411,10 @@ export function Director({ motion }) {
                 <Icon name="plus" size={14} />
               </button>
               <button
-                onClick={() => setScore(([a, b]) => [a, Math.min(99, b + 1)])}
+                onClick={() => {
+                  setScore(([a, b]) => [a, Math.min(99, b + 1)]);
+                  window.PepsAnalytics?.track("experience", "director_score", "ปรับคะแนนเดโม");
+                }}
                 aria-label="เพิ่มคะแนนทีมฟ้า"
               >
                 <span className="team-swatch blue" />
@@ -413,7 +429,11 @@ export function Director({ motion }) {
               className={`replay-button ${replay ? "is-active" : ""}`}
               disabled={!running}
               aria-pressed={replay}
-              onClick={() => setReplay(!replay)}
+              onClick={() => {
+                const next = !replay;
+                setReplay(next);
+                if (next) window.PepsAnalytics?.track("experience", "director_replay", "กด Instant Replay");
+              }}
             >
               <Icon name="replay" size={20} />
               <span>
